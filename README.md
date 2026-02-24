@@ -4,8 +4,8 @@ import yt_dlp
 import time
 
 # =====================
-# ⚡ Bot token
-TOKEN = "8027592845:AAEYJPx_brzqEmJC14Hvn1kpzlFw5qTnddk"
+# ⚡ Bot token (Render.com Environment variable ishlatiladi)
+TOKEN = os.environ.get("8027592845:AAEYJPx_brzqEmJC14Hvn1kpzlFw5qTnddk")
 URL = f"https://api.telegram.org/bot{TOKEN}/"
 # =====================
 
@@ -20,8 +20,11 @@ def get_updates(offset=None):
     resp = requests.get(URL + "getUpdates", params=params)
     return resp.json()
 
-def send_message(chat_id, text):
-    requests.post(URL + "sendMessage", data={"chat_id": chat_id, "text": text})
+def send_message(chat_id, text, reply_markup=None):
+    data = {"chat_id": chat_id, "text": text}
+    if reply_markup:
+        data["reply_markup"] = reply_markup
+    requests.post(URL + "sendMessage", data=data)
 
 def send_video(chat_id, file_path):
     with open(file_path, "rb") as f:
@@ -40,7 +43,7 @@ def download_video(url):
 def download_audio(url):
     ydl_opts = {
         'format': 'bestaudio',
-        'outtmpl': 'audio.%(ext)s',  # m4a formatda saqlanadi
+        'outtmpl': 'audio.%(ext)s',
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.download([url])
@@ -51,11 +54,9 @@ print("Bot ishga tushdi...")
 
 while True:
     updates = get_updates(offset)
-
     if "result" in updates:
         for item in updates["result"]:
             offset = item["update_id"] + 1
-
             if "message" in item and "text" in item["message"]:
                 chat_id = item["message"]["chat"]["id"]
                 text = item["message"]["text"].strip()
@@ -64,7 +65,9 @@ while True:
                 if chat_id not in user_links:
                     if text.startswith("http"):
                         user_links[chat_id] = text
-                        send_message(chat_id, "Video yoki Audio olamizmi? /video yoki /audio deb yozing")
+                        # Inline tugmalar bilan tanlash
+                        reply_markup = '{"inline_keyboard":[[{"text":"Video","callback_data":"/video"},{"text":"Audio","callback_data":"/audio"}]]}'
+                        send_message(chat_id, "Video yoki Audio olamizmi?", reply_markup=reply_markup)
                     else:
                         send_message(chat_id, "Iltimos, avval video link yuboring")
                 else:
@@ -91,8 +94,4 @@ while True:
                         except:
                             send_message(chat_id, "Xatolik yuz berdi")
                         user_links.pop(chat_id)
-
-                    else:
-                        send_message(chat_id, "Faqat /video yoki /audio yozing")
-
     time.sleep(2)
